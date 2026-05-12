@@ -1,0 +1,5 @@
+flask==3.1.1
+flask-cors==5.0.1
+psutil==7.0.0
+wmi==1.5.1
+pywin32==310
