@@ -30,6 +30,9 @@ export default function App() {
   
   // Interactive UI State
   const [blocklistInput, setBlocklistInput] = useState('');
+  const [killPortInput, setKillPortInput] = useState('');
+  const [killPidInput, setKillPidInput] = useState('');
+  const [isShuttingDown, setIsShuttingDown] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const previousEventsCount = useRef(0);
 
@@ -167,6 +170,84 @@ export default function App() {
     } catch (err) {
       console.error('Error removing from blocklist:', err);
       showNotification('Network error removing from blocklist', 'error');
+    }
+  };
+
+  // API Call: Kill Process by TCP Port Number
+  const handleKillPort = async (e) => {
+    e.preventDefault();
+    const port = killPortInput.trim();
+    if (!port || isNaN(port)) {
+      showNotification('Please specify a valid numeric port number', 'error');
+      return;
+    }
+
+    if (!window.confirm(`Are you sure you want to terminate any active process holding port ${port}?`)) {
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/port/kill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ port })
+      });
+      const data = await res.json();
+      if (data.status === 'success') {
+        setKillPortInput('');
+        showNotification(data.message, 'success');
+        runFullScan();
+      } else {
+        showNotification(data.message, 'error');
+      }
+    } catch (err) {
+      console.error('Error killing port:', err);
+      showNotification('Network error terminating port process', 'error');
+    }
+  };
+
+  // API Call: Kill Process by Direct PID
+  const handleKillCustomPid = async (e) => {
+    e.preventDefault();
+    const pid = killPidInput.trim();
+    if (!pid || isNaN(pid)) {
+      showNotification('Please specify a valid numeric PID', 'error');
+      return;
+    }
+
+    try {
+      const res = await fetch('/api/process/kill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pid: parseInt(pid) })
+      });
+      const data = await res.json();
+      if (data.status === 'success') {
+        setKillPidInput('');
+        showNotification(`Successfully killed PID: ${pid}`, 'success');
+        runFullScan();
+      } else {
+        showNotification(data.message || `Failed to kill PID ${pid}`, 'error');
+      }
+    } catch (err) {
+      console.error('Error killing PID:', err);
+      showNotification('Network error terminating PID', 'error');
+    }
+  };
+
+  // API Call: Shut Down the Server Safe-exit
+  const handleShutdownServer = async () => {
+    if (!window.confirm('🚨 WARNING: This will terminate the entire CyberShield server session instantly. Proceed?')) {
+      return;
+    }
+
+    setIsShuttingDown(true);
+    showNotification('Terminating server session in 1 second. Goodbye!', 'error');
+
+    try {
+      await fetch('/api/server/shutdown', { method: 'POST' });
+    } catch (err) {
+      // Ignored since server halts immediately, resulting in request abort
     }
   };
 
@@ -829,6 +910,89 @@ export default function App() {
                   )}
                 </div>
               </div>
+            </div>
+
+            {/* NEW: PORT & PID TERMINATOR & SELF-DESTRUCT SECTION */}
+            <div className="shield-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginTop: '20px' }}>
+              
+              {/* Port & PID Killer Card */}
+              <div className="card">
+                <div className="card-header">
+                  <div className="card-title">🔌 Active Port & PID Neutralizer</div>
+                </div>
+                <div className="card-body" style={{ padding: '1.5rem' }}>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1.2rem' }}>
+                    Quickly terminate rogue background processes using specific TCP network ports or custom PID handles.
+                  </p>
+                  
+                  {/* Port Form */}
+                  <form onSubmit={handleKillPort} style={{ display: 'flex', gap: '10px', marginBottom: '1rem' }}>
+                    <input 
+                      className="filter-input" 
+                      type="number"
+                      placeholder="e.g. Port 5173, 8080" 
+                      value={killPortInput}
+                      onChange={(e) => setKillPortInput(e.target.value)}
+                      style={{ margin: 0 }}
+                    />
+                    <button type="submit" className="btn btn-primary" style={{ padding: '10px 14px', background: 'var(--accent-pink)', borderColor: 'var(--accent-pink)', whiteSpace: 'nowrap' }}>
+                      ⚡ Clear Port
+                    </button>
+                  </form>
+
+                  {/* PID Form */}
+                  <form onSubmit={handleKillCustomPid} style={{ display: 'flex', gap: '10px' }}>
+                    <input 
+                      className="filter-input" 
+                      type="number"
+                      placeholder="e.g. PID 9820, 1024" 
+                      value={killPidInput}
+                      onChange={(e) => setKillPidInput(e.target.value)}
+                      style={{ margin: 0 }}
+                    />
+                    <button type="submit" className="btn btn-primary" style={{ padding: '10px 14px', background: 'var(--accent-orange)', borderColor: 'var(--accent-orange)', whiteSpace: 'nowrap' }}>
+                      🎯 Kill PID
+                    </button>
+                  </form>
+                </div>
+              </div>
+
+              {/* Server Self-Destruct Card */}
+              <div className="card" style={{ border: '1px solid rgba(239, 68, 68, 0.25)' }}>
+                <div className="card-header" style={{ borderBottom: '1px solid rgba(239, 68, 68, 0.15)' }}>
+                  <div className="card-title" style={{ color: 'var(--accent-red)' }}>⚠️ Administrative Console Operations</div>
+                </div>
+                <div className="card-body" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1rem' }}>
+                    Click below to terminate and close the background Flask server daemon. This immediately kills local port 5000 listeners.
+                  </p>
+                  
+                  {isShuttingDown ? (
+                    <div style={{ padding: '12px', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-red)', borderRadius: '8px', textAlign: 'center', fontSize: '0.82rem', fontWeight: 'bold' }}>
+                      🚨 SERVER SHUTTING DOWN... CLOSE THIS BROWSER TAB
+                    </div>
+                  ) : (
+                    <button 
+                      onClick={handleShutdownServer} 
+                      className="btn" 
+                      style={{ 
+                        width: '100%', 
+                        background: 'linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)', 
+                        color: 'white', 
+                        border: 'none', 
+                        padding: '12px', 
+                        borderRadius: '8px', 
+                        fontWeight: 'bold', 
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 15px rgba(239, 68, 68, 0.3)'
+                      }}
+                    >
+                      🛑 Shut Down Server Session
+                    </button>
+                  )}
+                </div>
+              </div>
+
             </div>
           </div>
         )}

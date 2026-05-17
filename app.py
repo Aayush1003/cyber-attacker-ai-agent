@@ -539,6 +539,83 @@ def scan_vulnerabilities():
     })
 
 
+@app.route('/api/port/kill', methods=['POST'])
+def kill_port_process():
+    """Administrative Port-Killer.
+    Locates any local process binding to a specific TCP port and kills it instantly.
+    """
+    import psutil
+    data = request.json or {}
+    try:
+        port_num = int(data.get('port'))
+    except (ValueError, TypeError):
+        return jsonify({"status": "error", "message": "Please specify a valid numeric port number."}), 400
+
+    killed_count = 0
+    terminated_pids = []
+    
+    # Iterate through all active network connections to locate the matching port
+    for conn in psutil.net_connections(kind='inet'):
+        if conn.laddr and conn.laddr.port == port_num:
+            pid = conn.pid
+            if not pid:
+                continue
+            
+            # Avoid self-termination of the active CyberShield flask app
+            if pid == os.getpid():
+                continue
+                
+            try:
+                proc = psutil.Process(pid)
+                proc_name = proc.name()
+                proc.terminate()
+                proc.wait(timeout=2)
+                terminated_pids.append(f"{proc_name} (PID: {pid})")
+                killed_count += 1
+            except Exception as err:
+                # If terminate fails, force kill
+                try:
+                    proc.kill()
+                    terminated_pids.append(f"{proc_name} (PID: {pid} - Force Killed)")
+                    killed_count += 1
+                except Exception as force_err:
+                    logger.error(f"Failed to kill port process: {force_err}")
+
+    if killed_count > 0:
+        return jsonify({
+            "status": "success",
+            "message": f"Successfully cleared port {port_num}. Terminated: {', '.join(terminated_pids)}"
+        })
+    else:
+        return jsonify({
+            "status": "success",
+            "message": f"Port {port_num} is already free. No active background processes found."
+        })
+
+
+@app.route('/api/server/shutdown', methods=['POST'])
+def shutdown_server():
+    """Administrative Console Shutdown.
+    Safely terminates the Flask application process.
+    """
+    logger.warning("[SHIELD] Received administrative shutdown command from dashboard.")
+    
+    # Trigger self-exit command in a short delayed thread so we can return the response successfully
+    def trigger_halt():
+        time.sleep(1)
+        logger.info("[SHIELD] Shutdown complete. Closing process.")
+        os._exit(0)
+        
+    threading.Thread(target=trigger_halt).start()
+    return jsonify({
+        "status": "success",
+        "message": "CyberShield Server successfully shut down. Terminal session terminated."
+    })
+
+
+
+
+
 if __name__ == '__main__':
     import os
     
