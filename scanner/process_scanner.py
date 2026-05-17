@@ -383,3 +383,35 @@ def full_scan():
             "critical_count": sum(1 for p in classified if p["risk_level"] == "critical"),
         }
     }
+
+
+def kill_process(pid):
+    """
+    Safely terminate a process by PID.
+    First tries soft terminate, then escalates to force-kill if it persists.
+    """
+    try:
+        proc = psutil.Process(pid)
+        name = proc.name()
+        
+        # Prevent auto-killing ourselves or vital system processes
+        if pid == os.getpid():
+            return False, "Cannot terminate the security scanner process itself"
+        if pid <= 4:
+            return False, "Cannot terminate critical system system/idle processes"
+        if name.lower() in ["explorer.exe", "svchost.exe", "lsass.exe", "services.exe"]:
+            return False, f"Cannot terminate essential Windows system process: {name}"
+
+        proc.terminate()
+        # Wait up to 1 second for graceful shutdown
+        gone, alive = psutil.wait_procs([proc], timeout=1.0)
+        if alive:
+            proc.kill() # Force kill if still alive
+            
+        return True, f"Successfully terminated process '{name}' (PID {pid})"
+    except psutil.NoSuchProcess:
+        return False, f"Process with PID {pid} is no longer running"
+    except psutil.AccessDenied:
+        return False, f"Access Denied: Run as Administrator to terminate PID {pid}"
+    except Exception as e:
+        return False, f"Failed to terminate process: {str(e)}"
