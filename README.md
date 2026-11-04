@@ -4,22 +4,19 @@ A real-time cybersecurity monitoring application that detects **hidden processes
 
 ## Features
 
-- **Deep Process Scanner** — Enumerates ALL running processes including hidden/stealth ones
-- **Hidden Process Detection** — Compares system-level process lists to find processes hiding from Task Manager
-- **AI Agent Detection** — Identifies known AI agent processes (Claude, ChatGPT Desktop, Copilot, etc.)
-- **Network Monitor** — Tracks all active network connections and flags suspicious ones
-- **Service Scanner** — Detects background Windows services that may be running covertly
+- **Deep Process Scanner** — Enumerates running processes
+- **Hidden Process Detection** — Compares system-level process lists to find discrepancies
+- **AI Agent Detection** — Identifies configured AI agent processes
+- **Network Monitor** — Tracks active network connections
+- **Service Scanner** — Detects background Windows services
 - **Startup Monitor** — Shows programs that auto-start with your PC
-- **Threat Scoring** — AI-powered risk assessment for each detected process
-- **Real-time Dashboard** — Beautiful, modern web interface with live updates
+- **Threat Scoring** — Risk assessment for detected processes
+- **Real-time Dashboard** — Web interface with live updates
 
 ## Quick Start
 
 ```bash
-# Install dependencies
 pip install -r requirements.txt
-
-# Start the application
 python app.py
 ```
 
@@ -35,15 +32,21 @@ Then open **http://localhost:5000** in your browser.
 
 ## How It Works
 
-1. **Process Enumeration** — Uses multiple methods (psutil, WMI, Win32 API) to enumerate ALL processes
-2. **Cross-referencing** — Compares results across methods to find discrepancies (hidden processes)
-3. **Signature Matching** — Matches process names against a database of known AI agents and suspicious software
-4. **Network Analysis** — Monitors outbound connections for suspicious endpoints
-5. **Risk Scoring** — Assigns threat scores based on behavior patterns
+1. Enumerates processes and compares available sources.
+2. Matches configured process names and analyzes network connections.
+3. Presents findings and risk assessments in the dashboard.
 
-## ⚠️ Disclaimer
+## ⚠️ Security and deployment warning
 
-This tool is for **educational and defensive cybersecurity purposes only**. Always use security tools responsibly and in compliance with applicable laws.
+Run this application only on a trusted local machine. The current Flask app has administrative endpoints for terminating processes, changing protection settings, and shutting down the server, and those endpoints do not implement authentication. When `PORT` is set, the current startup code binds to `0.0.0.0`; **do not deploy it to a public or shared network**. A user-agent filter or hidden URL is not authentication. Restrict access to loopback or a properly authenticated, reviewed private environment before using it anywhere else. See [SECURITY.md](SECURITY.md).
+
+## Related defensive project
+
+For bounded, local static source-code review, see [bugs-bounty](https://github.com/Aayush1003/bugs-bounty). It is a separate tool and does not control CyberShield.
+
+## Disclaimer
+
+For educational and defensive cybersecurity purposes only. Use only on systems you own or are authorized to monitor. Process-name matches and automated risk scores can be wrong; review evidence before taking action.
 
 ## License
 
